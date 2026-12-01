@@ -1,8 +1,11 @@
 
 using UnityEngine;
+using UnityEngine.Pool;
 
 public class EnemyMovement : MonoBehaviour
 {
+    private IObjectPool<EnemyMovement> enemyPool;
+
     public Rigidbody enemRB;
     public float enemSpeed = 1.0f;
     public float enemJumpSpeed = 3.0f;
@@ -11,6 +14,7 @@ public class EnemyMovement : MonoBehaviour
 
     public Rigidbody playerRB;
     public PlayerMovement playerMove;
+    public GameObject enemyPrefab;
     public float yPos = 0.0f;
     public bool isGrounded = true;
 
@@ -52,7 +56,7 @@ public class EnemyMovement : MonoBehaviour
         if (enemHP <= 0)
         {
             Debug.Log("Enemy Defeated!");
-            Destroy(gameObject);
+            enemyPool.Release(this);
         }
     }
 
@@ -62,6 +66,11 @@ public class EnemyMovement : MonoBehaviour
         isGrounded = false;
     }
 
+    public void SetPool(IObjectPool<EnemyMovement> pool)
+    {
+        enemyPool = pool;
+    }
+
     // Enemy damages player on contact
     private void OnCollisionEnter(Collision collision)
     {
@@ -69,6 +78,7 @@ public class EnemyMovement : MonoBehaviour
         {
             Debug.Log("Contacted Player");
             playerMove.PlayerHit(enemDam);
+            enemyPool.Release(this);
         }
 
         if (collision.gameObject.CompareTag("Floor"))
