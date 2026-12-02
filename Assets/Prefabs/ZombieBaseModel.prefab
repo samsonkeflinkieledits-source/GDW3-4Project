@@ -253,6 +253,7 @@ MonoBehaviour:
   enemHP: 30
   playerRB: {fileID: 5043222820549098450, guid: 4a3aa7bf71f42924ea49eb570d5eb4d0, type: 3}
   playerMove: {fileID: 790326783088516638, guid: 4a3aa7bf71f42924ea49eb570d5eb4d0, type: 3}
+  enemyPrefab: {fileID: 919132149155446097, guid: 14d998ae44095c942b15937d1c5b11cd, type: 3}
   yPos: 0
   isGrounded: 1
   Iframes: 1
