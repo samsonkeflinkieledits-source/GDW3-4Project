@@ -3,6 +3,7 @@ using UnityEditorInternal;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using System.Collections.Generic;
 
 public class PlayerMovement : MonoBehaviour
 {
@@ -36,6 +37,11 @@ public class PlayerMovement : MonoBehaviour
     public float HealthMax = 100.0f;
     float healthCurr;
 
+
+    // Attack Variables added by Charlie
+    public List<GameObject> eneminHurtbox = new List<GameObject>();
+
+
     // Attack Variables
     public int attackDamage = 25;
     public float attackRange = 2.0f;
@@ -54,10 +60,10 @@ public class PlayerMovement : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (Input.GetMouseButtonDown(0))
-        {
-            swingSwordAudio.GetComponent<AudioSource>().Play();
-        }
+        //if (Input.GetMouseButtonDown(0))
+        //{
+        //    swingSwordAudio.GetComponent<AudioSource>().Play();
+        //}
         SlideTimer += Time.deltaTime;
         attackTimer += Time.deltaTime;
 
@@ -188,23 +194,38 @@ public class PlayerMovement : MonoBehaviour
     // Attack Method
     void Attack()
     {
-        Vector3 attackPosition = rbPlayer.transform.position +
-                                 rbPlayer.transform.forward * attackRange;
+        //Vector3 attackPosition = rbPlayer.transform.position +
+        //                         rbPlayer.transform.forward * attackRange;
 
-        Collider[] hitEnemies = Physics.OverlapSphere(
-            attackPosition, attackRadius);
+        //Collider[] hitEnemies = Physics.OverlapSphere(
+        //    attackPosition, attackRadius);
 
-        foreach (Collider enemy in hitEnemies)
+        //foreach (Collider enemy in hitEnemies)
+        //{
+        //    // Find EnemyHealth on the enemy or its parent
+        //    EnemyMovement enemyHealth = enemy.GetComponentInParent<EnemyMovement>();
+
+        //    if (enemyHealth != null)
+        //    {
+        //        enemyHealth.EnemyHit(attackDamage);
+        //        Debug.Log("Enemy Hit!");
+        //    }
+        //}
+        Debug.Log("Attacked");
+
+        for(int i = eneminHurtbox.Count - 1; i >= 0; i--)
         {
             // Find EnemyHealth on the enemy or its parent
-            EnemyMovement enemyHealth = enemy.GetComponentInParent<EnemyMovement>();
+            GameObject enemy = eneminHurtbox[i];
 
-            if (enemyHealth != null)
+            if (enemy.CompareTag("Enemy"))
             {
+                EnemyMovement enemyHealth = enemy.GetComponent<EnemyMovement>();
                 enemyHealth.EnemyHit(attackDamage);
                 Debug.Log("Enemy Hit!");
             }
         }
+        attackTimer = 0.0f;
     }
 
     public void PlayerHit(int Damage)

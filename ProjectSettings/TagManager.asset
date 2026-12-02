@@ -6,6 +6,7 @@ TagManager:
   tags:
   - Floor
   - Enemy
+  - Hurtbox
   layers:
   - Default
   - TransparentFX

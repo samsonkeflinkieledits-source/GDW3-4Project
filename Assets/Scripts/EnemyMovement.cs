@@ -1,6 +1,9 @@
 
+using System.Linq;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Pool;
+using UnityEngine.Rendering;
 
 public class EnemyMovement : MonoBehaviour
 {
@@ -14,9 +17,12 @@ public class EnemyMovement : MonoBehaviour
 
     public Rigidbody playerRB;
     public PlayerMovement playerMove;
-    public GameObject enemyPrefab;
     public float yPos = 0.0f;
     public bool isGrounded = true;
+
+    public float Iframes = 1.0f;
+    public float time = 0.0f;
+    public bool isIframed = false;
 
     // Start is called once before the first execution of Update
     void Start()
@@ -28,6 +34,15 @@ public class EnemyMovement : MonoBehaviour
     // Update is called once per frame
     void FixedUpdate()
     {
+        if (isIframed)
+        {
+            time += Time.deltaTime;
+            if (time >= Iframes)
+            {
+                isIframed = false;
+                time = 0.0f;
+            }
+        }
         yPos = enemRB.gameObject.transform.position.y;
 
         Vector3 temp = Vector3.MoveTowards(
@@ -38,25 +53,30 @@ public class EnemyMovement : MonoBehaviour
 
         enemRB.gameObject.transform.position = new Vector3(temp.x, yPos, temp.z);
 
-        enemRB.transform.LookAt(new Vector3(
-            playerRB.gameObject.transform.position.x,
-            yPos,
-            playerRB.gameObject.transform.position.z
-        ));
+        //for normal enemies that aren't janky use this
+        //enemRB.transform.LookAt(new Vector3(playerRB.gameObject.transform.position.x, yPos, playerRB.gameObject.transform.position.z));
+
+        enemRB.transform.LookAt(new Vector3(playerRB.gameObject.transform.position.x, yPos, playerRB.gameObject.transform.position.z));
     }
 
     // Enemy takes damage from player
     public void EnemyHit(int damage)
     {
-        enemHP -= damage;
+        if (isIframed == false)
+        {
+            enemHP -= damage;
+            isIframed = true;
 
-        Debug.Log("Enemy hit for " + damage +
-                  " damage. Remaining HP: " + enemHP);
+            Debug.Log("Enemy hit for " + damage +
+                      " damage. Remaining HP: " + enemHP);
+        }
 
         if (enemHP <= 0)
         {
             Debug.Log("Enemy Defeated!");
             enemyPool.Release(this);
+            playerMove.eneminHurtbox.Remove(gameObject);
+            //Destroy(gameObject);
         }
     }
 
@@ -84,6 +104,22 @@ public class EnemyMovement : MonoBehaviour
         if (collision.gameObject.CompareTag("Floor"))
         {
             isGrounded = true;
+        }
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (other.CompareTag("Hurtbox"))
+        {
+            playerMove.eneminHurtbox.Add(gameObject);
+        }
+    }
+
+    private void OnTriggerExit(Collider other)
+    {
+        if (other.CompareTag("Hurtbox"))
+        {
+            playerMove.eneminHurtbox.Remove(gameObject);
         }
     }
 }
