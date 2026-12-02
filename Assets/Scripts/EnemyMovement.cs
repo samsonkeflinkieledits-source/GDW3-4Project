@@ -81,7 +81,6 @@ public class EnemyMovement : MonoBehaviour
             Debug.Log("Contacted Player");
             animator.SetTrigger("Attack");
             playerMove.PlayerHit(enemDam);
-            enemyPool.Release(this);
         }
 
         if (collision.gameObject.CompareTag("Floor"))
