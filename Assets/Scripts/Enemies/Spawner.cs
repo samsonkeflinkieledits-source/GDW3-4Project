@@ -42,7 +42,7 @@ public class Spawner : MonoBehaviour
 
     void Update()
     {
-        if (Time.time < timeSinceLastSpawn || enemyCount >= enemyLimit) return;
+        if (Time.time > timeSinceLastSpawn || enemyCount >= enemyLimit) return;
 
         enemyPool.Get();
         timeSinceLastSpawn = Time.time + timeBetweenSpawns;
