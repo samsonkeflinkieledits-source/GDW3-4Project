@@ -5,6 +5,7 @@ using UnityEngine.Pool;
 public class EnemyMovement : MonoBehaviour
 {
     private IObjectPool<EnemyMovement> enemyPool;
+    private Animator animator;
 
     public Rigidbody enemRB;
     public float enemSpeed = 1.0f;
@@ -23,6 +24,7 @@ public class EnemyMovement : MonoBehaviour
     {
         playerRB = GameObject.FindWithTag("Player").GetComponent<Rigidbody>();
         playerMove = GameObject.FindWithTag("Player").GetComponent<PlayerMovement>();
+        animator = GetComponent<Animator>();
     }
 
     // Update is called once per frame
@@ -77,6 +79,7 @@ public class EnemyMovement : MonoBehaviour
         if (collision.gameObject.CompareTag("Player"))
         {
             Debug.Log("Contacted Player");
+            animator.SetTrigger("Attack");
             playerMove.PlayerHit(enemDam);
             enemyPool.Release(this);
         }

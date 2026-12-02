@@ -130,7 +130,7 @@ GameObject:
   - component: {fileID: 29699034}
   - component: {fileID: 29699035}
   m_Layer: 0
-  m_Name: Spawner
+  m_Name: EnemySpawner
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -174,7 +174,7 @@ MonoBehaviour:
   - {fileID: 1678002422}
   timeBetweenSpawns: 5
   enemyLimit: 2
-  enemyPrefab: {fileID: 433081960906353130, guid: 166fcd36ae35ddd418eeb927ce723bf4, type: 3}
+  enemyPrefab: {fileID: -839408365908272309, guid: df89d06a381831044a45d44d91a54919, type: 3}
 --- !u!1 &61494452 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -674449036139524865, guid: c24523381c3e3d24d8cf0272395a8c59, type: 3}
