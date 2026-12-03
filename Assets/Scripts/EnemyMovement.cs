@@ -24,68 +24,157 @@ public class EnemyMovement : MonoBehaviour
     public float time = 0.0f;
     public bool isIframed = false;
 
+    private bool isDefeated = false;
+
     // Start is called once before the first execution of Update
     void Start()
     {
-        playerRB = GameObject.FindWithTag("Player").GetComponent<Rigidbody>();
-        playerMove = GameObject.FindWithTag("Player").GetComponent<PlayerMovement>();
+        // Get enemy Rigidbody
+        if (enemRB == null)
+        {
+            enemRB = GetComponent<Rigidbody>();
+        }
+
+        // Find Player
+        GameObject player = GameObject.FindWithTag("Player");
+
+        if (player != null)
+        {
+            playerRB = player.GetComponent<Rigidbody>();
+            playerMove = player.GetComponent<PlayerMovement>();
+        }
+        else
+        {
+            Debug.LogError("Player GameObject with tag 'Player' not found!");
+        }
+
+        // Check required components
+        if (enemRB == null)
+        {
+            Debug.LogError("Enemy Rigidbody is missing!");
+        }
+
+        if (playerRB == null)
+        {
+            Debug.LogError("Player Rigidbody is missing!");
+        }
+
+        if (playerMove == null)
+        {
+            Debug.LogError("PlayerMovement component is missing!");
+        }
     }
 
-    // Update is called once per frame
+    // Update is called once per physics frame
     void FixedUpdate()
     {
+        if (isDefeated)
+            return;
+
+        if (enemRB == null || playerRB == null)
+            return;
+
+        // Handle enemy invincibility frames
         if (isIframed)
         {
-            time += Time.deltaTime;
+            time += Time.fixedDeltaTime;
+
             if (time >= Iframes)
             {
                 isIframed = false;
                 time = 0.0f;
             }
         }
-        yPos = enemRB.gameObject.transform.position.y;
 
+        // Keep enemy at its current Y position
+        yPos = enemRB.transform.position.y;
+
+        // Move enemy toward player
         Vector3 temp = Vector3.MoveTowards(
-            enemRB.gameObject.transform.position,
-            playerRB.gameObject.transform.position,
+            enemRB.transform.position,
+            playerRB.transform.position,
             enemSpeed * Time.fixedDeltaTime
         );
 
-        enemRB.gameObject.transform.position = new Vector3(temp.x, yPos, temp.z);
+        enemRB.transform.position = new Vector3(
+            temp.x,
+            yPos,
+            temp.z
+        );
 
-        //for normal enemies that aren't janky use this
-        //enemRB.transform.LookAt(new Vector3(playerRB.gameObject.transform.position.x, yPos, playerRB.gameObject.transform.position.z));
-
-        enemRB.transform.LookAt(new Vector3(playerRB.gameObject.transform.position.x, yPos, playerRB.gameObject.transform.position.z));
+        // Face the player
+        enemRB.transform.LookAt(
+            new Vector3(
+                playerRB.transform.position.x,
+                yPos,
+                playerRB.transform.position.z
+            )
+        );
     }
 
     // Enemy takes damage from player
     public void EnemyHit(int damage)
     {
-        if (isIframed == false)
-        {
-            enemHP -= damage;
-            isIframed = true;
+        if (isDefeated || isIframed)
+            return;
 
-            Debug.Log("Enemy hit for " + damage +
-                      " damage. Remaining HP: " + enemHP);
-        }
+        enemHP -= damage;
+        isIframed = true;
+
+        Debug.Log("Enemy hit for " + damage +
+                  " damage. Remaining HP: " + enemHP);
 
         if (enemHP <= 0)
         {
-            Debug.Log("Enemy Defeated!");
-            enemyPool.Release(this);
-            playerMove.eneminHurtbox.Remove(gameObject);
-            //Destroy(gameObject);
+            EnemyDefeated();
         }
     }
 
+    // Handle enemy defeat
+    private void EnemyDefeated()
+    {
+        if (isDefeated)
+            return;
+
+        isDefeated = true;
+
+        Debug.Log("Enemy Defeated!");
+
+        // Remove enemy from player's hurtbox list
+        if (playerMove != null && playerMove.eneminHurtbox != null)
+        {
+            playerMove.eneminHurtbox.Remove(gameObject);
+        }
+
+        // Release enemy back into object pool
+        if (enemyPool != null)
+        {
+            enemyPool.Release(this);
+        }
+        else
+        {
+            Debug.LogWarning("Enemy Pool is missing. Destroying enemy instead.");
+            Destroy(gameObject);
+        }
+    }
+
+    // Enemy jumping
     public void Jump()
     {
-        enemRB.AddForce(0, enemJumpSpeed, 0, ForceMode.Impulse);
+        if (enemRB == null || !isGrounded || isDefeated)
+            return;
+
+        enemRB.AddForce(
+            0,
+            enemJumpSpeed,
+            0,
+            ForceMode.Impulse
+        );
+
         isGrounded = false;
     }
 
+    // Assign object pool
     public void SetPool(IObjectPool<EnemyMovement> pool)
     {
         enemyPool = pool;
@@ -94,11 +183,33 @@ public class EnemyMovement : MonoBehaviour
     // Enemy damages player on contact
     private void OnCollisionEnter(Collision collision)
     {
+        if (isDefeated)
+            return;
+
         if (collision.gameObject.CompareTag("Player"))
         {
             Debug.Log("Contacted Player");
-            playerMove.PlayerHit(enemDam);
-            enemyPool.Release(this);
+
+            // Damage player
+            if (playerMove != null)
+            {
+                playerMove.PlayerHit(enemDam);
+            }
+            else
+            {
+                Debug.LogError("PlayerMovement reference is missing!");
+            }
+
+            // Return enemy to pool
+            if (enemyPool != null)
+            {
+                enemyPool.Release(this);
+            }
+            else
+            {
+                Debug.LogWarning("Enemy Pool is missing. Destroying enemy instead.");
+                Destroy(gameObject);
+            }
         }
 
         if (collision.gameObject.CompareTag("Floor"))
@@ -107,19 +218,33 @@ public class EnemyMovement : MonoBehaviour
         }
     }
 
+    // Detect when enemy enters player hurtbox
     private void OnTriggerEnter(Collider other)
     {
+        if (isDefeated)
+            return;
+
         if (other.CompareTag("Hurtbox"))
         {
-            playerMove.eneminHurtbox.Add(gameObject);
+            if (playerMove != null && playerMove.eneminHurtbox != null)
+            {
+                if (!playerMove.eneminHurtbox.Contains(gameObject))
+                {
+                    playerMove.eneminHurtbox.Add(gameObject);
+                }
+            }
         }
     }
 
+    // Detect when enemy exits player hurtbox
     private void OnTriggerExit(Collider other)
     {
         if (other.CompareTag("Hurtbox"))
         {
-            playerMove.eneminHurtbox.Remove(gameObject);
+            if (playerMove != null && playerMove.eneminHurtbox != null)
+            {
+                playerMove.eneminHurtbox.Remove(gameObject);
+            }
         }
     }
 }

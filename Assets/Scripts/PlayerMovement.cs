@@ -1,8 +1,6 @@
 
-using UnityEditorInternal;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UIElements;
 using System.Collections.Generic;
 
 public class PlayerMovement : MonoBehaviour
@@ -37,10 +35,8 @@ public class PlayerMovement : MonoBehaviour
     public float HealthMax = 100.0f;
     float healthCurr;
 
-
-    // Attack Variables added by Charlie
+    // Enemy detection list
     public List<GameObject> eneminHurtbox = new List<GameObject>();
-
 
     // Attack Variables
     public int attackDamage = 25;
@@ -50,83 +46,74 @@ public class PlayerMovement : MonoBehaviour
 
     private float attackTimer = 0.0f;
 
-
-    // Start is called once before the first execution of Update
+    // Start
     void Start()
     {
         healthCurr = HealthMax;
+
+        if (rbPlayer == null)
+            rbPlayer = GetComponent<Rigidbody>();
+
+        if (rbPlayer == null)
+            Debug.LogError("Player Rigidbody is missing!");
+
+        if (cam == null)
+            Debug.LogError("Player camera reference is missing!");
+
+        if (dirPos == null || RPos == null)
+            Debug.LogError("Movement position references are missing!");
     }
 
-    // Update is called once per frame
+    // Update
     void Update()
     {
-        //if (Input.GetMouseButtonDown(0))
-        //{
-        //    swingSwordAudio.GetComponent<AudioSource>().Play();
-        //}
+        if (rbPlayer == null || !gameObject.activeInHierarchy)
+            return;
+
         SlideTimer += Time.deltaTime;
         attackTimer += Time.deltaTime;
 
-        if (Keyboard.current.wKey.isPressed)
+        // Forward movement
+        if (Keyboard.current != null)
         {
-            if (isGrounded == false)
+            if (Keyboard.current.wKey.isPressed)
             {
-                forwardVal = airSpeed;
+                forwardVal = isGrounded ? playerSpeed : airSpeed;
             }
-            else if (isGrounded == true)
+
+            if (Keyboard.current.sKey.isPressed)
             {
-                forwardVal = playerSpeed;
+                forwardVal = isGrounded ? -playerSpeed : -airSpeed;
+            }
+
+            // Right movement
+            if (Keyboard.current.dKey.isPressed)
+            {
+                rightVal = isGrounded ? playerSpeed : airSpeed;
+            }
+
+            if (Keyboard.current.aKey.isPressed)
+            {
+                rightVal = isGrounded ? -playerSpeed : -airSpeed;
+            }
+
+            // Jump
+            if (Keyboard.current.spaceKey.isPressed && isGrounded)
+            {
+                upVal = jumpSpeed;
+            }
+
+            // Slide
+            if (Keyboard.current.ctrlKey.isPressed &&
+                !isSliding && isGrounded)
+            {
+                Sliding();
             }
         }
 
-        if (Keyboard.current.sKey.isPressed)
-        {
-            if (isGrounded == false)
-            {
-                forwardVal = -airSpeed;
-            }
-            else if (isGrounded == true)
-            {
-                forwardVal = -playerSpeed;
-            }
-        }
-
-        if (Keyboard.current.dKey.isPressed)
-        {
-            if (isGrounded == false)
-            {
-                rightVal = airSpeed;
-            }
-            else if (isGrounded == true)
-            {
-                rightVal = playerSpeed;
-            }
-        }
-
-        if (Keyboard.current.aKey.isPressed)
-        {
-            if (isGrounded == false)
-            {
-                rightVal = -airSpeed;
-            }
-            else if (isGrounded == true)
-            {
-                rightVal = -playerSpeed;
-            }
-        }
-
-        if (Keyboard.current.spaceKey.isPressed && isGrounded == true)
-        {
-            upVal = jumpSpeed;
-        }
-
-        if (Keyboard.current.ctrlKey.isPressed && isSliding == false && isGrounded == true)
-        {
-            Sliding();
-        }
-
-        // Attack Input - Left Mouse Button
-        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        // Sword Attack
+        if (Mouse.current != null &&
+            Mouse.current.leftButton.wasPressedThisFrame)
         {
             if (attackTimer >= attackCooldown)
             {
@@ -135,31 +122,49 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
-        if (SlideTimer >= SlideCooldown && isSliding == true)
+        // Slide cooldown
+        if (SlideTimer >= SlideCooldown && isSliding)
         {
             isSliding = false;
-            cam.transform.localPosition = new Vector3(0, 0.5f, 0);
+
+            if (cam != null)
+                cam.transform.localPosition = new Vector3(0, 0.5f, 0);
+
             Debug.Log("Slide Done");
             slideVal = 0;
         }
 
-        if (yPos > rbPlayer.gameObject.transform.position.y)
+        // Ground detection
+        if (yPos > rbPlayer.transform.position.y)
         {
             isGrounded = false;
         }
 
-        xPos = rbPlayer.gameObject.transform.position.x;
-        yPos = rbPlayer.gameObject.transform.position.y;
-        zPos = rbPlayer.gameObject.transform.position.z;
+        xPos = rbPlayer.transform.position.x;
+        yPos = rbPlayer.transform.position.y;
+        zPos = rbPlayer.transform.position.z;
+
+        // Clean destroyed enemies from list
+        CleanEnemyList();
     }
 
+    // Physics Update
     private void FixedUpdate()
     {
-        rbPlayer.transform.position = Vector3.MoveTowards(
-            rbPlayer.transform.position, dirPos.transform.position, forwardVal);
+        if (rbPlayer == null || dirPos == null || RPos == null)
+            return;
 
         rbPlayer.transform.position = Vector3.MoveTowards(
-            rbPlayer.transform.position, RPos.transform.position, rightVal);
+            rbPlayer.transform.position,
+            dirPos.transform.position,
+            forwardVal
+        );
+
+        rbPlayer.transform.position = Vector3.MoveTowards(
+            rbPlayer.transform.position,
+            RPos.transform.position,
+            rightVal
+        );
 
         if (upVal != 0.0f)
         {
@@ -172,16 +177,25 @@ public class PlayerMovement : MonoBehaviour
         upVal = 0.0f;
     }
 
+    // Sliding
     void Sliding()
     {
+        if (rbPlayer == null || dirPos == null || cam == null)
+            return;
+
         slideVal = slideSpeed;
 
-        Vector3 dir = -(rbPlayer.transform.position - dirPos.transform.position).normalized;
+        Vector3 dir = -(
+            rbPlayer.transform.position -
+            dirPos.transform.position
+        ).normalized;
+
         Vector3 dirfinal = dir * slideVal;
 
         rbPlayer.AddForce(dirfinal, ForceMode.Impulse);
 
         SlideTimer = 0.0f;
+
         cam.transform.localPosition = new Vector3(0, 0.25f, 0);
 
         isSliding = true;
@@ -191,55 +205,94 @@ public class PlayerMovement : MonoBehaviour
         slideVal = 0.0f;
     }
 
-    // Attack Method
+    // Remove destroyed or inactive enemies
+    void CleanEnemyList()
+    {
+        for (int i = eneminHurtbox.Count - 1; i >= 0; i--)
+        {
+            GameObject enemy = eneminHurtbox[i];
+
+            if (enemy == null || !enemy.activeInHierarchy)
+            {
+                eneminHurtbox.RemoveAt(i);
+            }
+        }
+    }
+
+    // Sword Attack
     void Attack()
     {
-        //Vector3 attackPosition = rbPlayer.transform.position +
-        //                         rbPlayer.transform.forward * attackRange;
-
-        //Collider[] hitEnemies = Physics.OverlapSphere(
-        //    attackPosition, attackRadius);
-
-        //foreach (Collider enemy in hitEnemies)
-        //{
-        //    // Find EnemyHealth on the enemy or its parent
-        //    EnemyMovement enemyHealth = enemy.GetComponentInParent<EnemyMovement>();
-
-        //    if (enemyHealth != null)
-        //    {
-        //        enemyHealth.EnemyHit(attackDamage);
-        //        Debug.Log("Enemy Hit!");
-        //    }
-        //}
         Debug.Log("Attacked");
 
-        for(int i = eneminHurtbox.Count - 1; i >= 0; i--)
+        // Play sword sound
+        if (swingSwordAudio != null)
         {
-            // Find EnemyHealth on the enemy or its parent
+            AudioSource audio = swingSwordAudio.GetComponent<AudioSource>();
+
+            if (audio != null)
+                audio.Play();
+        }
+
+        // Clean list before attacking
+        CleanEnemyList();
+
+        // Check enemies inside hurtbox
+        for (int i = eneminHurtbox.Count - 1; i >= 0; i--)
+        {
             GameObject enemy = eneminHurtbox[i];
+
+            if (enemy == null)
+            {
+                eneminHurtbox.RemoveAt(i);
+                continue;
+            }
+
+            if (!enemy.activeInHierarchy)
+            {
+                eneminHurtbox.RemoveAt(i);
+                continue;
+            }
 
             if (enemy.CompareTag("Enemy"))
             {
-                EnemyMovement enemyHealth = enemy.GetComponent<EnemyMovement>();
-                enemyHealth.EnemyHit(attackDamage);
-                Debug.Log("Enemy Hit!");
+                EnemyMovement enemyHealth =
+                    enemy.GetComponent<EnemyMovement>();
+
+                if (enemyHealth != null)
+                {
+                    enemyHealth.EnemyHit(attackDamage);
+
+                    Debug.Log("Enemy Hit!");
+                }
+                else
+                {
+                    Debug.LogWarning("EnemyMovement component missing!");
+                }
             }
         }
-        attackTimer = 0.0f;
     }
 
+    // Player takes damage
     public void PlayerHit(int Damage)
     {
+        if (!gameObject.activeInHierarchy)
+            return;
+
         healthCurr -= Damage;
 
-        Debug.Log("Hit for " + Damage + " " + healthCurr + " remaining");
+        Debug.Log("Hit for " + Damage +
+                  " " + healthCurr + " remaining");
 
         if (healthCurr <= 0)
         {
+            healthCurr = 0;
+            Debug.Log("Player Defeated!");
+
             gameObject.SetActive(false);
         }
     }
 
+    // Enemy contact detection
     private void OnCollisionStay(Collision collision)
     {
         if (collision.gameObject.CompareTag("Floor"))
@@ -248,7 +301,7 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
-    // Visualize Attack Range in Unity Editor
+    // Visualize Attack Range
     private void OnDrawGizmosSelected()
     {
         if (rbPlayer != null)
